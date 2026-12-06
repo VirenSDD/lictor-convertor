@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
+import SWRegister from "./sw-register";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -7,14 +8,15 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
   title: "Lictor convertor",
   description: "Converts euros to Lictors, and Lictors to Tyranid armies",
+  icons: { apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Lictor", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b0910",
 };
 
 export default function RootLayout({
@@ -24,8 +26,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+      <head>
+        <link rel="preload" href="/lictor-256.webp" as="image" type="image/webp" />
+      </head>
+      <body className={geistSans.variable}>
         {children}
+        <SWRegister />
       </body>
     </html>
   );
