@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Lictor convertor",
-  description: "Converts from euro to lictor",
+  description: "Converts euros to Lictors, and Lictors to Tyranid armies",
 };
 
 export default function RootLayout({
