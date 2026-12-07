@@ -1,23 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { roar } from "./roar";
+import { BattleSizeId } from "../../i18n/Language";
+import { Languages } from "../../i18n/Languages";
+import { roar } from "../roar";
 
 const ONE_LICTOR_IN_EUROS = 40;
 const LICTOR_POINTS = 60;
 
 type Mode = "lictor" | "army";
 
-// Warhammer 40,000 battle sizes (points limit per army)
-const BATTLE_SIZES = [
-  { id: "incursion", name: "Incursion", points: 1000 },
-  { id: "strike", name: "Strike Force", points: 2000 },
-  { id: "onslaught", name: "Onslaught", points: 3000 },
-] as const;
+const BATTLE_SIZES: { id: BattleSizeId; points: number }[] = [
+  { id: "incursion", points: 1000 },
+  { id: "strike", points: 2000 },
+  { id: "onslaught", points: 3000 },
+];
 
-type BattleSizeId = (typeof BATTLE_SIZES)[number]["id"];
-
-// Horde layout: [x offset px, y offset px, scale, mirrored]. The first one is the lone Lictor.
 const HORDE: [number, number, number, boolean][] = [
   [0, 0, 1, false],
   [-58, 4, 0.86, true],
@@ -32,12 +30,8 @@ const HORDE: [number, number, number, boolean][] = [
   [140, -6, 0.52, false],
 ];
 
-const format = (value: number) =>
-  Number.isFinite(value)
-    ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
-    : "0";
-
-export default function Home() {
+export default function Converter({ languageCode }: { languageCode: string }) {
+  const language = Languages.withCode(languageCode);
   const [euros, setEuros] = useState("40");
   const [mode, setMode] = useState<Mode>("lictor");
   const [sizeId, setSizeId] = useState<BattleSizeId>("strike");
@@ -74,23 +68,35 @@ export default function Home() {
   const lictors = amount / ONE_LICTOR_IN_EUROS;
   const armies = amount / armyCost;
   const result = mode === "lictor" ? lictors : armies;
-  const unit =
-    mode === "lictor"
-      ? lictors === 1
-        ? "Lictor"
-        : "Lictors"
-      : armies === 1
-        ? "army"
-        : "armies";
+  const unit = mode === "lictor" ? language.lictorUnit(lictors) : language.armyUnit(armies);
+  const rememberLanguage = (code: string) => {
+    document.cookie = `${Languages.preferenceCookie}=${code}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   return (
     <main className="shell">
       <section className="card">
+        <nav className="languages" aria-label={language.languageLabel}>
+          {Languages.all.map((available) => (
+            <a
+              key={available.code}
+              href={`/${available.code}`}
+              hrefLang={available.code}
+              translate="no"
+              className={available === language ? "active" : ""}
+              aria-current={available === language ? "page" : undefined}
+              onClick={() => rememberLanguage(available.code)}
+            >
+              {available.shortName}
+            </a>
+          ))}
+        </nav>
+
         <button
           className="mute"
           onClick={toggleMute}
-          aria-label={muted ? "Unmute roar" : "Mute roar"}
-          title={muted ? "Unmute roar" : "Mute roar"}
+          aria-label={muted ? language.unmuteLabel : language.muteLabel}
+          title={muted ? language.unmuteLabel : language.muteLabel}
         >
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M11 5 6 9H2v6h4l5 4V5z" />
@@ -105,14 +111,14 @@ export default function Home() {
         <button
           className={`stage ${mode === "army" ? "army" : ""} ${roars ? `roar-${roars % 2}` : ""}`}
           onClick={() => doRoar(0.6)}
-          aria-label="Make the Lictor roar"
+          aria-label={language.roarLabel}
         >
           {HORDE.map(([x, y, s, flip], i) => (
             <img
               key={i}
               className="lictor"
               src="/lictor-256.webp"
-              alt={i === 0 ? "Warhammer Lictor" : ""}
+              alt={i === 0 ? language.lictorImageDescription : ""}
               aria-hidden={i !== 0}
               width={127}
               height={256}
@@ -132,20 +138,18 @@ export default function Home() {
         </button>
 
         <header className="header">
-          <h1>Lictor Convertor</h1>
-          <p className="subtitle">
-            The only currency that matters. 1 Lictor = {ONE_LICTOR_IN_EUROS} €
-          </p>
+          <h1>{language.heading}</h1>
+          <p className="subtitle">{language.exchangeRate(ONE_LICTOR_IN_EUROS)}</p>
         </header>
 
-        <div className="segmented" role="tablist" aria-label="Convert to">
+        <div className="segmented" role="tablist" aria-label={language.convertToLabel}>
           <button
             role="tab"
             aria-selected={mode === "lictor"}
             className={mode === "lictor" ? "active" : ""}
             onClick={() => switchMode("lictor")}
           >
-            Lictors
+            {language.lictorsTab}
           </button>
           <button
             role="tab"
@@ -153,12 +157,12 @@ export default function Home() {
             className={mode === "army" ? "active" : ""}
             onClick={() => switchMode("army")}
           >
-            Armies
+            {language.armiesTab}
           </button>
         </div>
 
         {mode === "army" && (
-          <div className="chips" role="radiogroup" aria-label="Battle size">
+          <div className="chips" role="radiogroup" aria-label={language.battleSizeLabel}>
             {BATTLE_SIZES.map((s) => (
               <button
                 key={s.id}
@@ -170,15 +174,17 @@ export default function Home() {
                   setSizeId(s.id);
                 }}
               >
-                <span>{s.name}</span>
-                <small>{s.points.toLocaleString("en-US")} pts</small>
+                <span>{language.battleSizeName(s.id)}</span>
+                <small>
+                  {language.formatNumber(s.points)} {language.pointsAbbreviation}
+                </small>
               </button>
             ))}
           </div>
         )}
 
         <label className="field">
-          <span className="label">Euros</span>
+          <span className="label">{language.eurosLabel}</span>
           <div className="input-wrap">
             <input
               type="number"
@@ -193,25 +199,29 @@ export default function Home() {
         </label>
 
         <div className="result" aria-live="polite">
-          <span className="label">You have</span>
+          <span className="label">{language.resultLabel}</span>
           <p className="value" key={mode + sizeId}>
-            {format(result)} <span className="unit">{unit}</span>
+            <span className="notranslate" translate="no">
+              {language.formatNumber(result)}
+            </span>{" "}
+            <span className="unit" key={unit}>
+              {unit}
+            </span>
           </p>
           {mode === "army" && (
-            <p className="detail">
-              1 {size.name} army = {lictorsPerArmy} Lictors (
-              {(lictorsPerArmy * LICTOR_POINTS).toLocaleString("en-US")} pts) ={" "}
-              {armyCost.toLocaleString("en-US")} €
+            <p className="detail" key={sizeId}>
+              {language.armyBreakdown(
+                language.battleSizeName(size.id),
+                language.formatNumber(lictorsPerArmy),
+                language.formatNumber(lictorsPerArmy * LICTOR_POINTS),
+                language.formatNumber(armyCost),
+              )}
             </p>
           )}
         </div>
 
         {mode === "army" && (
-          <p className="footnote">
-            Lictors are {LICTOR_POINTS} pts each. Strictly speaking, the rules
-            only allow up to 3 copies of the same unit per army, but the Hive
-            Mind does not read the rulebook.
-          </p>
+          <p className="footnote">{language.ruleDisclaimer(LICTOR_POINTS)}</p>
         )}
       </section>
     </main>

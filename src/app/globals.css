@@ -63,6 +63,39 @@ button {
   backdrop-filter: blur(12px);
 }
 
+.languages {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 30;
+}
+
+.languages a {
+  padding: 6px 8px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  opacity: 0.7;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.languages a:hover {
+  opacity: 1;
+  background: #ffffff10;
+}
+
+.languages a.active {
+  color: var(--text);
+  opacity: 1;
+}
+
 /* Mute */
 .mute {
   position: absolute;

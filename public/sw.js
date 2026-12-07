@@ -1,7 +1,9 @@
 // Offline support: serve the app from cache, refresh it in the background.
-const CACHE = "lictor-v1";
+const CACHE = "lictor-v2";
+const LANGUAGE_PAGES = ["/en", "/es"];
+const LAST_LANGUAGE_PAGE = "/__last-language-page";
 const CORE = [
-  "/",
+  ...LANGUAGE_PAGES,
   "/lictor-256.webp",
   "/manifest.webmanifest",
   "/icon-192.png",
@@ -14,9 +16,11 @@ const CORE = [
 async function precache() {
   const cache = await caches.open(CACHE);
   await cache.addAll(CORE);
-  // Also cache the JS/CSS the page references
-  const html = await (await cache.match("/")).text();
-  const assets = [...html.matchAll(/\/_next\/static\/[^"'\s)\\]+[^"'\s)\\/]/g)].map((m) => m[0]);
+  // Also cache the JS/CSS the pages reference
+  const pages = await Promise.all(LANGUAGE_PAGES.map(async (page) => (await cache.match(page)).text()));
+  const assets = pages.flatMap((html) =>
+    [...html.matchAll(/\/_next\/static\/[^"'\s)\\]+[^"'\s)\\/]/g)].map((m) => m[0]),
+  );
   await Promise.all([...new Set(assets)].map((u) => cache.add(u).catch(() => {})));
 }
 
@@ -56,10 +60,19 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
-        const cached = await cache.match("/");
+        if (!LANGUAGE_PAGES.includes(url.pathname)) {
+          try {
+            return await fetch(req);
+          } catch {
+            const last = await cache.match(LAST_LANGUAGE_PAGE);
+            return Response.redirect(last ? await last.text() : LANGUAGE_PAGES[0]);
+          }
+        }
+        cache.put(LAST_LANGUAGE_PAGE, new Response(url.pathname));
+        const cached = await cache.match(url.pathname);
         const fresh = fetch(req)
           .then((res) => {
-            if (res.ok) cache.put("/", res.clone());
+            if (res.ok) cache.put(url.pathname, res.clone());
             return res;
           })
           .catch(() => cached);
